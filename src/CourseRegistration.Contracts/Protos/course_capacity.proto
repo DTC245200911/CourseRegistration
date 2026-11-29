@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+option csharp_namespace = "CourseRegistration.Contracts.Grpc";
+
+package coursecapacity.v1;
+
+service CourseCapacity {
+  rpc ListCourses (ListCoursesRequest) returns (ListCoursesReply);
+  rpc GetCourse (GetCourseRequest) returns (CourseReply);
+}
+
+message ListCoursesRequest {}
+
+message GetCourseRequest {
+  int32 id = 1;
+}
+
+message ListCoursesReply {
+  repeated CourseReply courses = 1;
+}
+
+message CourseReply {
+  int32 id = 1;
+  string section_code = 2;
+  string course_code = 3;
+  string course_name = 4;
+  int32 credits = 5;
+  string lecturer = 6;
+  string semester = 7;
+  int32 capacity = 8;
+  int32 enrolled_count = 9;
+  int32 available_seats = 10;
+}

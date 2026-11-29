@@ -1,0 +1,17 @@
+@baseUrl = http://localhost:5100
+
+### Danh sách lớp học phần
+GET {{baseUrl}}/courses
+Accept: application/json
+
+### Lớp học phần tồn tại
+GET {{baseUrl}}/courses/1
+Accept: application/json
+
+### Lớp học phần không tồn tại (404)
+GET {{baseUrl}}/courses/999999
+Accept: application/json
+
+### ID không hợp lệ (400)
+GET {{baseUrl}}/courses/0
+Accept: application/json

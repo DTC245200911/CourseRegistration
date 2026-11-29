@@ -1,0 +1,21 @@
+# Build output
+**/bin/
+**/obj/
+.vs/
+
+# IDE files
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Local databases
+*.db
+*.db-shm
+*.db-wal
+
+# Local secrets
+.env
+.env.*
+secrets.json
+secrets.*.json
