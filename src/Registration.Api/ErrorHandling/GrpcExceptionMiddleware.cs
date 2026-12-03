@@ -37,8 +37,9 @@ public sealed class GrpcExceptionMiddleware(RequestDelegate next)
     private static (int StatusCode, string Title) MapStatus(StatusCode statusCode) =>
         statusCode switch
         {
-            StatusCode.InvalidArgument => (StatusCodes.Status400BadRequest, "Invalid course identifier."),
-            StatusCode.NotFound => (StatusCodes.Status404NotFound, "Course section not found."),
+            StatusCode.InvalidArgument => (StatusCodes.Status400BadRequest, "Invalid request."),
+            StatusCode.NotFound => (StatusCodes.Status404NotFound, "Course section or registration not found."),
+            StatusCode.ResourceExhausted => (StatusCodes.Status409Conflict, "Course section has no available seats."),
             StatusCode.Unavailable => (StatusCodes.Status503ServiceUnavailable, "Course Capacity Service is unavailable."),
             StatusCode.DeadlineExceeded => (StatusCodes.Status504GatewayTimeout, "Course Capacity Service timed out."),
             _ => (StatusCodes.Status502BadGateway, "Course Capacity Service returned an error.")

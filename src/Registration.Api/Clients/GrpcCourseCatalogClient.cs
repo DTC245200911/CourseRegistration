@@ -49,11 +49,71 @@ public sealed class GrpcCourseCatalogClient(
         }
     }
 
+    public async Task<RegistrationResponse> RegisterAsync(
+        CreateRegistrationRequest request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var reply = await grpcClient.RegisterStudentAsync(
+                new RegisterStudentRequest
+                {
+                    CourseSectionId = request.CourseSectionId,
+                    StudentCode = request.StudentCode
+                },
+                deadline: GetDeadline(),
+                cancellationToken: cancellationToken);
+
+            return Map(reply);
+        }
+        catch (RpcException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            LogRpcFailure(exception, "RegisterStudent");
+            throw;
+        }
+    }
+
+    public async Task<RegistrationResponse> GetRegistrationAsync(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var reply = await grpcClient.GetRegistrationAsync(
+                new GetRegistrationRequest { Id = id },
+                deadline: GetDeadline(),
+                cancellationToken: cancellationToken);
+
+            return Map(reply);
+        }
+        catch (RpcException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            LogRpcFailure(exception, "GetRegistration");
+            throw;
+        }
+    }
+
+    public async Task CancelRegistrationAsync(int id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await grpcClient.CancelRegistrationAsync(
+                new CancelRegistrationRequest { Id = id },
+                deadline: GetDeadline(),
+                cancellationToken: cancellationToken);
+        }
+        catch (RpcException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            LogRpcFailure(exception, "CancelRegistration");
+            throw;
+        }
+    }
+
     private DateTime GetDeadline() => DateTime.UtcNow.AddSeconds(_options.DeadlineSeconds);
 
     private void LogRpcFailure(RpcException exception, string rpcName)
     {
-        if (exception.StatusCode is StatusCode.InvalidArgument or StatusCode.NotFound)
+        if (exception.StatusCode is StatusCode.InvalidArgument or StatusCode.NotFound or StatusCode.ResourceExhausted)
         {
             logger.LogWarning(
                 exception,
@@ -82,4 +142,10 @@ public sealed class GrpcCourseCatalogClient(
             course.Capacity,
             course.EnrolledCount,
             course.AvailableSeats);
+
+    private static RegistrationResponse Map(RegistrationReply registration) =>
+        new(
+            registration.Id,
+            registration.CourseSectionId,
+            registration.StudentCode);
 }

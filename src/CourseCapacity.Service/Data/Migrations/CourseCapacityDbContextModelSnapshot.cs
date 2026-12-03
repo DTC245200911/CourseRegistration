@@ -146,6 +146,45 @@ namespace CourseCapacity.Service.Data.Migrations
                             Semester = "2026-2027-1"
                         });
                 });
+
+            modelBuilder.Entity("CourseCapacity.Service.Models.CourseSectionRegistration", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CourseSectionId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("StudentCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseSectionId");
+
+                    b.HasIndex("StudentCode");
+
+                    b.ToTable("CourseSectionRegistrations", (string)null);
+                });
+
+            modelBuilder.Entity("CourseCapacity.Service.Models.CourseSectionRegistration", b =>
+                {
+                    b.HasOne("CourseCapacity.Service.Models.CourseSection", "CourseSection")
+                        .WithMany("Registrations")
+                        .HasForeignKey("CourseSectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CourseSection");
+                });
+
+            modelBuilder.Entity("CourseCapacity.Service.Models.CourseSection", b =>
+                {
+                    b.Navigation("Registrations");
+                });
 #pragma warning restore 612, 618
         }
     }

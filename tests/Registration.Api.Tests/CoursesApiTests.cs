@@ -76,6 +76,81 @@ public sealed class CoursesApiTests : IAsyncLifetime
         Assert.Equal(CreateCourse(), course);
     }
 
+    [Fact]
+    public async Task Register_ReturnsCreatedRegistrationAndLocation()
+    {
+        var request = new CreateRegistrationRequest
+        {
+            CourseSectionId = 1,
+            StudentCode = "SV001"
+        };
+        var registration = new RegistrationResponse(7, 1, "SV001");
+        _courseCatalogClient.Registration = registration;
+
+        using var response = await _client.PostAsJsonAsync("/registrations", request);
+        var body = await response.Content.ReadFromJsonAsync<RegistrationResponse>();
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.EndsWith("/registrations/7", response.Headers.Location?.OriginalString);
+        Assert.Equal(registration, body);
+    }
+
+    [Fact]
+    public async Task Register_WhenCourseSectionIdIsInvalid_ReturnsBadRequest()
+    {
+        var request = new CreateRegistrationRequest
+        {
+            CourseSectionId = 0,
+            StudentCode = "SV001"
+        };
+
+        using var response = await _client.PostAsJsonAsync("/registrations", request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Register_WhenSectionIsFull_ReturnsConflictProblemDetails()
+    {
+        _courseCatalogClient.Failure = new RpcException(
+            new Status(StatusCode.ResourceExhausted, "section is full"));
+
+        using var response = await _client.PostAsJsonAsync(
+            "/registrations",
+            new CreateRegistrationRequest
+            {
+                CourseSectionId = 1,
+                StudentCode = "SV001"
+            });
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.DoesNotContain("section is full", body);
+    }
+
+    [Fact]
+    public async Task GetRegistration_ReturnsRegistration()
+    {
+        var registration = new RegistrationResponse(7, 1, "SV001");
+        _courseCatalogClient.Registration = registration;
+
+        using var response = await _client.GetAsync("/registrations/7");
+        var body = await response.Content.ReadFromJsonAsync<RegistrationResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(registration, body);
+    }
+
+    [Fact]
+    public async Task CancelRegistration_ReturnsNoContent()
+    {
+        using var response = await _client.DeleteAsync("/registrations/7");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.True(_courseCatalogClient.CancelRegistrationCalled);
+    }
+
     [Theory]
     [InlineData("/")]
     [InlineData("/swagger")]
@@ -127,11 +202,18 @@ public sealed class CoursesApiTests : IAsyncLifetime
     private static CourseResponse CreateCourse() =>
         new(1, "INT1001-01", "INT1001", "Nhập môn lập trình", 3, "Giảng viên giả A", "2026-2027-1", 40, 25, 15);
 
+    private static RegistrationResponse CreateRegistration() =>
+        new(7, 1, "SV001");
+
     private sealed class FakeCourseCatalogClient : ICourseCatalogClient
     {
         public IReadOnlyList<CourseResponse> Courses { get; set; } = [];
 
         public CourseResponse Course { get; set; } = CreateCourse();
+
+        public RegistrationResponse Registration { get; set; } = CreateRegistration();
+
+        public bool CancelRegistrationCalled { get; private set; }
 
         public RpcException? Failure { get; set; }
 
@@ -144,5 +226,28 @@ public sealed class CoursesApiTests : IAsyncLifetime
             Failure is null
                 ? Task.FromResult(Course)
                 : Task.FromException<CourseResponse>(Failure);
+
+        public Task<RegistrationResponse> RegisterAsync(
+            CreateRegistrationRequest request,
+            CancellationToken cancellationToken) =>
+            Failure is null
+                ? Task.FromResult(Registration)
+                : Task.FromException<RegistrationResponse>(Failure);
+
+        public Task<RegistrationResponse> GetRegistrationAsync(int id, CancellationToken cancellationToken) =>
+            Failure is null
+                ? Task.FromResult(Registration)
+                : Task.FromException<RegistrationResponse>(Failure);
+
+        public Task CancelRegistrationAsync(int id, CancellationToken cancellationToken)
+        {
+            if (Failure is not null)
+            {
+                return Task.FromException(Failure);
+            }
+
+            CancelRegistrationCalled = true;
+            return Task.CompletedTask;
+        }
     }
 }

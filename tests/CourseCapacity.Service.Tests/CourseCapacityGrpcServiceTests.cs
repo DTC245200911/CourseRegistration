@@ -24,7 +24,7 @@ public sealed class CourseCapacityGrpcServiceTests : IAsyncLifetime
             .UseSqlite(_connection)
             .Options;
         _dbContext = new CourseCapacityDbContext(options);
-        await _dbContext.Database.EnsureCreatedAsync();
+        await _dbContext.Database.MigrateAsync();
         _service = new CourseCapacityGrpcService(_dbContext);
     }
 
@@ -79,6 +79,122 @@ public sealed class CourseCapacityGrpcServiceTests : IAsyncLifetime
             () => _service.GetCourse(new GetCourseRequest { Id = id }, new TestServerCallContext()));
 
         Assert.Equal(StatusCode.InvalidArgument, exception.StatusCode);
+    }
+
+    [Fact]
+    public async Task RegisterStudent_CreatesRegistrationAndIncrementsEnrolledCount()
+    {
+        var registration = await _service.RegisterStudent(
+            new RegisterStudentRequest
+            {
+                CourseSectionId = 1,
+                StudentCode = " SV001 "
+            },
+            new TestServerCallContext());
+        var section = await _dbContext.CourseSections.AsNoTracking().SingleAsync(course => course.Id == 1);
+        var savedRegistration = await _dbContext.CourseSectionRegistrations
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == registration.Id);
+
+        Assert.Equal(1, registration.CourseSectionId);
+        Assert.Equal("SV001", registration.StudentCode);
+        Assert.Equal("SV001", savedRegistration.StudentCode);
+        Assert.Equal(1, section.EnrolledCount);
+    }
+
+    [Fact]
+    public async Task RegisterStudent_WhenSectionIsFull_ThrowsResourceExhausted()
+    {
+        var exception = await Assert.ThrowsAsync<RpcException>(
+            () => _service.RegisterStudent(
+                new RegisterStudentRequest
+                {
+                    CourseSectionId = 4,
+                    StudentCode = "SV001"
+                },
+                new TestServerCallContext()));
+
+        Assert.Equal(StatusCode.ResourceExhausted, exception.StatusCode);
+        Assert.Empty(await _dbContext.CourseSectionRegistrations.ToListAsync());
+    }
+
+    [Fact]
+    public async Task RegisterStudent_WhenSectionDoesNotExist_ThrowsNotFound()
+    {
+        var exception = await Assert.ThrowsAsync<RpcException>(
+            () => _service.RegisterStudent(
+                new RegisterStudentRequest
+                {
+                    CourseSectionId = 999999,
+                    StudentCode = "SV001"
+                },
+                new TestServerCallContext()));
+
+        Assert.Equal(StatusCode.NotFound, exception.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(0, "SV001")]
+    [InlineData(1, " ")]
+    [InlineData(1, "1234567890123456789012345678901")]
+    public async Task RegisterStudent_WhenRequestIsInvalid_ThrowsInvalidArgument(
+        int sectionId,
+        string studentCode)
+    {
+        var exception = await Assert.ThrowsAsync<RpcException>(
+            () => _service.RegisterStudent(
+                new RegisterStudentRequest
+                {
+                    CourseSectionId = sectionId,
+                    StudentCode = studentCode
+                },
+                new TestServerCallContext()));
+
+        Assert.Equal(StatusCode.InvalidArgument, exception.StatusCode);
+    }
+
+    [Fact]
+    public async Task CancelRegistration_RemovesRegistrationAndDecrementsEnrolledCount()
+    {
+        var created = await _service.RegisterStudent(
+            new RegisterStudentRequest
+            {
+                CourseSectionId = 1,
+                StudentCode = "SV001"
+            },
+            new TestServerCallContext());
+
+        var cancelled = await _service.CancelRegistration(
+            new CancelRegistrationRequest { Id = created.Id },
+            new TestServerCallContext());
+        var section = await _dbContext.CourseSections.AsNoTracking().SingleAsync(course => course.Id == 1);
+
+        Assert.Equal(created.Id, cancelled.Id);
+        Assert.Equal("SV001", cancelled.StudentCode);
+        Assert.Equal(0, section.EnrolledCount);
+        Assert.False(await _dbContext.CourseSectionRegistrations.AnyAsync(item => item.Id == created.Id));
+    }
+
+    [Fact]
+    public async Task GetRegistration_WhenMissing_ThrowsNotFound()
+    {
+        var exception = await Assert.ThrowsAsync<RpcException>(
+            () => _service.GetRegistration(
+                new GetRegistrationRequest { Id = 999999 },
+                new TestServerCallContext()));
+
+        Assert.Equal(StatusCode.NotFound, exception.StatusCode);
+    }
+
+    [Fact]
+    public async Task CancelRegistration_WhenMissing_ThrowsNotFound()
+    {
+        var exception = await Assert.ThrowsAsync<RpcException>(
+            () => _service.CancelRegistration(
+                new CancelRegistrationRequest { Id = 999999 },
+                new TestServerCallContext()));
+
+        Assert.Equal(StatusCode.NotFound, exception.StatusCode);
     }
 
     [Theory]

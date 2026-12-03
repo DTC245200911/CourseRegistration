@@ -20,5 +20,7 @@ public sealed class CourseSection
 
     public int EnrolledCount { get; set; }
 
+    public ICollection<CourseSectionRegistration> Registrations { get; } = [];
+
     public int AvailableSeats => Capacity - EnrolledCount;
 }

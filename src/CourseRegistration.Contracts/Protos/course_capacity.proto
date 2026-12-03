@@ -7,6 +7,9 @@ package coursecapacity.v1;
 service CourseCapacity {
   rpc ListCourses (ListCoursesRequest) returns (ListCoursesReply);
   rpc GetCourse (GetCourseRequest) returns (CourseReply);
+  rpc RegisterStudent (RegisterStudentRequest) returns (RegistrationReply);
+  rpc GetRegistration (GetRegistrationRequest) returns (RegistrationReply);
+  rpc CancelRegistration (CancelRegistrationRequest) returns (RegistrationReply);
 }
 
 message ListCoursesRequest {}
@@ -30,4 +33,23 @@ message CourseReply {
   int32 capacity = 8;
   int32 enrolled_count = 9;
   int32 available_seats = 10;
+}
+
+message RegisterStudentRequest {
+  int32 course_section_id = 1;
+  string student_code = 2;
+}
+
+message GetRegistrationRequest {
+  int32 id = 1;
+}
+
+message CancelRegistrationRequest {
+  int32 id = 1;
+}
+
+message RegistrationReply {
+  int32 id = 1;
+  int32 course_section_id = 2;
+  string student_code = 3;
 }

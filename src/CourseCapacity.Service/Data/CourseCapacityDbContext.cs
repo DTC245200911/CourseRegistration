@@ -8,6 +8,8 @@ public sealed class CourseCapacityDbContext(DbContextOptions<CourseCapacityDbCon
 {
     public DbSet<CourseSection> CourseSections => Set<CourseSection>();
 
+    public DbSet<CourseSectionRegistration> CourseSectionRegistrations => Set<CourseSectionRegistration>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         var entity = modelBuilder.Entity<CourseSection>();
@@ -29,5 +31,16 @@ public sealed class CourseCapacityDbContext(DbContextOptions<CourseCapacityDbCon
         entity.Ignore(course => course.AvailableSeats);
         entity.HasIndex(course => course.SectionCode).IsUnique();
         entity.HasData(CourseSectionSeed.Sections);
+
+        var registration = modelBuilder.Entity<CourseSectionRegistration>();
+        registration.ToTable("CourseSectionRegistrations");
+        registration.HasKey(item => item.Id);
+        registration.Property(item => item.StudentCode).IsRequired().HasMaxLength(30);
+        registration.HasIndex(item => item.StudentCode);
+        registration
+            .HasOne(item => item.CourseSection)
+            .WithMany(course => course.Registrations)
+            .HasForeignKey(item => item.CourseSectionId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

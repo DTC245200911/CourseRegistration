@@ -15,3 +15,28 @@ Accept: application/json
 ### ID không hợp lệ (400)
 GET {{baseUrl}}/courses/0
 Accept: application/json
+
+### Đăng ký sinh viên vào lớp học phần (201)
+POST {{baseUrl}}/registrations
+Content-Type: application/json
+
+{
+  "courseSectionId": 1,
+  "studentCode": "SV001"
+}
+
+### Tra cứu lượt đăng ký (thay 1 bằng id nhận được từ response)
+GET {{baseUrl}}/registrations/1
+Accept: application/json
+
+### Hủy lượt đăng ký (thay 1 bằng id nhận được từ response)
+DELETE {{baseUrl}}/registrations/1
+
+### Đăng ký lớp đã đầy (409)
+POST {{baseUrl}}/registrations
+Content-Type: application/json
+
+{
+  "courseSectionId": 4,
+  "studentCode": "SV002"
+}
