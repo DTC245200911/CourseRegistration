@@ -1,3 +1,5 @@
+# Chỉ dành cho VS Code REST Client. Người dùng Postman có thể import
+# CourseRegistration.postman_collection.json trong cùng thư mục.
 @baseUrl = http://localhost:5100
 
 ### Danh sách lớp học phần
@@ -17,6 +19,15 @@ GET {{baseUrl}}/courses/0
 Accept: application/json
 
 ### Đăng ký sinh viên vào lớp học phần (201)
+POST {{baseUrl}}/registrations
+Content-Type: application/json
+
+{
+  "courseSectionId": 1,
+  "studentCode": "SV001"
+}
+
+### Đăng ký trùng cùng sinh viên và lớp (409)
 POST {{baseUrl}}/registrations
 Content-Type: application/json
 

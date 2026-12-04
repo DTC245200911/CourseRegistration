@@ -103,6 +103,42 @@ public sealed class CourseCapacityGrpcServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RegisterStudent_RejectsDuplicateStudentAndSectionButAllowsAnotherSection()
+    {
+        await _service.RegisterStudent(
+            new RegisterStudentRequest
+            {
+                CourseSectionId = 1,
+                StudentCode = "SV001"
+            },
+            new TestServerCallContext());
+
+        var duplicate = await Assert.ThrowsAsync<RpcException>(
+            () => _service.RegisterStudent(
+                new RegisterStudentRequest
+                {
+                    CourseSectionId = 1,
+                    StudentCode = " sv001 "
+                },
+                new TestServerCallContext()));
+
+        var otherSection = await _service.RegisterStudent(
+            new RegisterStudentRequest
+            {
+                CourseSectionId = 2,
+                StudentCode = "SV001"
+            },
+            new TestServerCallContext());
+        var firstSection = await _dbContext.CourseSections.AsNoTracking().SingleAsync(course => course.Id == 1);
+        var registrations = await _dbContext.CourseSectionRegistrations.AsNoTracking().ToListAsync();
+
+        Assert.Equal(StatusCode.AlreadyExists, duplicate.StatusCode);
+        Assert.Equal(1, firstSection.EnrolledCount);
+        Assert.Equal(2, otherSection.CourseSectionId);
+        Assert.Equal(2, registrations.Count);
+    }
+
+    [Fact]
     public async Task RegisterStudent_WhenSectionIsFull_ThrowsResourceExhausted()
     {
         var exception = await Assert.ThrowsAsync<RpcException>(
@@ -216,6 +252,45 @@ public sealed class CourseCapacityGrpcServiceTests : IAsyncLifetime
         _dbContext.CourseSections.Add(CreateCourseSection("INT1001-01", 0, 10));
 
         await Assert.ThrowsAsync<DbUpdateException>(() => _dbContext.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task Database_RejectsDuplicateStudentAndSectionRegistration()
+    {
+        _dbContext.CourseSectionRegistrations.AddRange(
+            new CourseSectionRegistration { CourseSectionId = 1, StudentCode = "SV001" },
+            new CourseSectionRegistration { CourseSectionId = 1, StudentCode = "SV001" });
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => _dbContext.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task Migration_CollapsesLegacyDuplicatesAndAdjustsEnrolledCount()
+    {
+        await using var legacyConnection = new SqliteConnection("Data Source=:memory:");
+        await legacyConnection.OpenAsync();
+        var options = new DbContextOptionsBuilder<CourseCapacityDbContext>()
+            .UseSqlite(legacyConnection)
+            .Options;
+        await using var legacyDbContext = new CourseCapacityDbContext(options);
+        await legacyDbContext.Database.MigrateAsync("20261203152317_AddCourseSectionRegistrations");
+
+        legacyDbContext.CourseSectionRegistrations.AddRange(
+            new CourseSectionRegistration { CourseSectionId = 1, StudentCode = " sv001 " },
+            new CourseSectionRegistration { CourseSectionId = 1, StudentCode = "SV001" });
+        var section = await legacyDbContext.CourseSections.SingleAsync(course => course.Id == 1);
+        section.EnrolledCount = 2;
+        await legacyDbContext.SaveChangesAsync();
+
+        await legacyDbContext.Database.MigrateAsync();
+
+        var registrations = await legacyDbContext.CourseSectionRegistrations.AsNoTracking().ToListAsync();
+        var migratedSection = await legacyDbContext.CourseSections
+            .AsNoTracking()
+            .SingleAsync(course => course.Id == 1);
+        Assert.Single(registrations);
+        Assert.Equal("SV001", registrations[0].StudentCode);
+        Assert.Equal(1, migratedSection.EnrolledCount);
     }
 
     [Fact]

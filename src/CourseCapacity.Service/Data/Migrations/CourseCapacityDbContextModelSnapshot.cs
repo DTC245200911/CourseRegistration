@@ -163,9 +163,10 @@ namespace CourseCapacity.Service.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CourseSectionId");
-
                     b.HasIndex("StudentCode");
+
+                    b.HasIndex("CourseSectionId", "StudentCode")
+                        .IsUnique();
 
                     b.ToTable("CourseSectionRegistrations", (string)null);
                 });

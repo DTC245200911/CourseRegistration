@@ -130,6 +130,26 @@ public sealed class CoursesApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Register_WhenStudentIsAlreadyRegistered_ReturnsConflictProblemDetails()
+    {
+        _courseCatalogClient.Failure = new RpcException(
+            new Status(StatusCode.AlreadyExists, "duplicate registration"));
+
+        using var response = await _client.PostAsJsonAsync(
+            "/registrations",
+            new CreateRegistrationRequest
+            {
+                CourseSectionId = 1,
+                StudentCode = "SV001"
+            });
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.DoesNotContain("duplicate registration", body);
+    }
+
+    [Fact]
     public async Task GetRegistration_ReturnsRegistration()
     {
         var registration = new RegistrationResponse(7, 1, "SV001");

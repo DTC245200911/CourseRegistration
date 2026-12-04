@@ -1,0 +1,234 @@
+{
+  "info": {
+    "name": "Course Registration API",
+    "description": "Postman requests for browsing course sections and registering or cancelling a registration.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5100"
+    },
+    {
+      "key": "registrationId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Danh sách lớp học phần",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/courses"
+        }
+      }
+    },
+    {
+      "name": "2. Xem lớp học phần 1 trước khi đăng ký",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/courses/1"
+        }
+      }
+    },
+    {
+      "name": "3. Đăng ký vào lớp học phần 1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Returns 201 Created', function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "if (pm.response.code === 201) {",
+              "    const registration = pm.response.json();",
+              "    pm.collectionVariables.set('registrationId', registration.id.toString());",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n  \"courseSectionId\": 1,\r\n  \"studentCode\": \"SV001\"\r\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/registrations"
+        }
+      }
+    },
+    {
+      "name": "4. Kiểm tra số chỗ sau khi đăng ký",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/courses/1"
+        }
+      }
+    },
+    {
+      "name": "5. Xem lượt đăng ký vừa tạo",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/registrations/{{registrationId}}"
+        }
+      }
+    },
+    {
+      "name": "6. Thử đăng ký trùng (dự kiến 409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Returns 409 Conflict', function () {",
+              "    pm.response.to.have.status(409);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n  \"courseSectionId\": 1,\r\n  \"studentCode\": \"SV001\"\r\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/registrations"
+        }
+      }
+    },
+    {
+      "name": "7. Hủy lượt đăng ký vừa tạo",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Returns 204 No Content', function () {",
+              "    pm.response.to.have.status(204);",
+              "});",
+              "if (pm.response.code === 204) {",
+              "    pm.collectionVariables.unset('registrationId');",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "url": {
+          "raw": "{{baseUrl}}/registrations/{{registrationId}}"
+        }
+      }
+    },
+    {
+      "name": "8. Kiểm tra số chỗ sau khi hủy",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/courses/1"
+        }
+      }
+    },
+    {
+      "name": "9. Đăng ký lớp đã đầy (dự kiến 409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Returns 409 Conflict', function () {",
+              "    pm.response.to.have.status(409);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n  \"courseSectionId\": 4,\r\n  \"studentCode\": \"SV002\"\r\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/registrations"
+        }
+      }
+    }
+  ]
+}

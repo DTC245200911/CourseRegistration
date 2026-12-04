@@ -113,7 +113,10 @@ public sealed class GrpcCourseCatalogClient(
 
     private void LogRpcFailure(RpcException exception, string rpcName)
     {
-        if (exception.StatusCode is StatusCode.InvalidArgument or StatusCode.NotFound or StatusCode.ResourceExhausted)
+        if (exception.StatusCode is StatusCode.InvalidArgument
+            or StatusCode.NotFound
+            or StatusCode.AlreadyExists
+            or StatusCode.ResourceExhausted)
         {
             logger.LogWarning(
                 exception,

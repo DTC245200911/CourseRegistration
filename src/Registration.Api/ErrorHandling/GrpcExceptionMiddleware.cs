@@ -39,6 +39,7 @@ public sealed class GrpcExceptionMiddleware(RequestDelegate next)
         {
             StatusCode.InvalidArgument => (StatusCodes.Status400BadRequest, "Invalid request."),
             StatusCode.NotFound => (StatusCodes.Status404NotFound, "Course section or registration not found."),
+            StatusCode.AlreadyExists => (StatusCodes.Status409Conflict, "Student is already registered in this course section."),
             StatusCode.ResourceExhausted => (StatusCodes.Status409Conflict, "Course section has no available seats."),
             StatusCode.Unavailable => (StatusCodes.Status503ServiceUnavailable, "Course Capacity Service is unavailable."),
             StatusCode.DeadlineExceeded => (StatusCodes.Status504GatewayTimeout, "Course Capacity Service timed out."),

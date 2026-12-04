@@ -38,6 +38,9 @@ public sealed class CourseCapacityDbContext(DbContextOptions<CourseCapacityDbCon
         registration.Property(item => item.StudentCode).IsRequired().HasMaxLength(30);
         registration.HasIndex(item => item.StudentCode);
         registration
+            .HasIndex(item => new { item.CourseSectionId, item.StudentCode })
+            .IsUnique();
+        registration
             .HasOne(item => item.CourseSection)
             .WithMany(course => course.Registrations)
             .HasForeignKey(item => item.CourseSectionId)

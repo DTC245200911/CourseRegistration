@@ -2,6 +2,7 @@ using CourseCapacity.Service.Data;
 using CourseCapacity.Service.Models;
 using CourseRegistration.Contracts.Grpc;
 using Grpc.Core;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using GrpcCourseCapacity = CourseRegistration.Contracts.Grpc.CourseCapacity;
 
@@ -55,13 +56,22 @@ public sealed class CourseCapacityGrpcService(CourseCapacityDbContext dbContext)
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Course section id must be greater than zero."));
         }
 
-        var studentCode = request.StudentCode.Trim();
+        var studentCode = request.StudentCode.Trim().ToUpperInvariant();
         if (string.IsNullOrWhiteSpace(studentCode) || studentCode.Length > 30)
         {
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Student code must contain between 1 and 30 characters."));
         }
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(context.CancellationToken);
+        var isDuplicate = await dbContext.CourseSectionRegistrations
+            .AnyAsync(
+                item => item.CourseSectionId == request.CourseSectionId && item.StudentCode == studentCode,
+                context.CancellationToken);
+        if (isDuplicate)
+        {
+            throw new RpcException(new Status(StatusCode.AlreadyExists, "Student is already registered in this course section."));
+        }
+
         var updatedSections = await dbContext.CourseSections
             .Where(course => course.Id == request.CourseSectionId && course.EnrolledCount < course.Capacity)
             .ExecuteUpdateAsync(
@@ -86,7 +96,18 @@ public sealed class CourseCapacityGrpcService(CourseCapacityDbContext dbContext)
             StudentCode = studentCode
         };
         dbContext.CourseSectionRegistrations.Add(registration);
-        await dbContext.SaveChangesAsync(context.CancellationToken);
+        try
+        {
+            await dbContext.SaveChangesAsync(context.CancellationToken);
+        }
+        catch (DbUpdateException exception) when (
+            exception.InnerException is SqliteException { SqliteExtendedErrorCode: 2067 })
+        {
+            throw new RpcException(new Status(
+                StatusCode.AlreadyExists,
+                "Student is already registered in this course section."));
+        }
+
         await transaction.CommitAsync(context.CancellationToken);
 
         return ToGrpcReply(registration);
